@@ -1,59 +1,40 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import Svg, { Path, Defs, LinearGradient, Stop, Circle } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 
-export default function EventHubLogo({ size = 'medium', showText = true, layout = 'row' }) {
+export default function EventHubLogo({ size = 'medium', showText = true, layout = 'column' }) {
   const isLarge = size === 'large';
   const isSmall = size === 'small';
 
-  const iconSize = isLarge ? 80 : isSmall ? 36 : 56;
-  const fontSize = isLarge ? 38 : isSmall ? 22 : 30;
+  const iconWidth = isLarge ? 76 : isSmall ? 34 : 56;
+  const iconHeight = Math.round(iconWidth * (58.18 / 55.55));
+  const fontSize = isLarge ? 36 : isSmall ? 20 : 32;
 
   return (
     <View style={[styles.container, layout === 'column' ? styles.column : styles.row]}>
-      <Svg width={iconSize} height={iconSize} viewBox="0 0 100 100">
-        <Defs>
-          <LinearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <Stop offset="0%" stopColor="#00F8FF" />
-            <Stop offset="45%" stopColor="#4361EE" />
-            <Stop offset="100%" stopColor="#7209B7" />
-          </LinearGradient>
-          <LinearGradient id="innerBarGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-            <Stop offset="0%" stopColor="#00F8FF" />
-            <Stop offset="100%" stopColor="#4361EE" />
-          </LinearGradient>
-        </Defs>
-
-        {/* Outer stylized circular 'e' */}
+      <Svg width={iconWidth} height={iconHeight} viewBox="0 0 100 104">
+        {/* Outer stylized royal-blue 'C' / 'e' arc (Figma Vector 1) */}
         <Path
-          d="M 50 12 
-             C 71 12 88 29 88 50 
-             C 88 64 80 76 68 83 
-             C 56 90 41 90 28 83 
-             C 15 75 8 62 10 47 
-             C 12 32 24 19 39 14"
+          d="M 76 26 A 37 37 0 1 0 83 68"
           fill="none"
-          stroke="url(#logoGrad)"
-          strokeWidth="15"
+          stroke="#5669FF"
+          strokeWidth="18"
           strokeLinecap="round"
         />
 
-        {/* Center horizontal bar of 'e' */}
+        {/* Inner cyan diagonal rounded bar (Figma Vector 2) */}
         <Path
-          d="M 22 50 L 78 50"
-          stroke="url(#innerBarGrad)"
-          strokeWidth="13"
+          d="M 45 57 L 80 37"
+          fill="none"
+          stroke="#00F8FF"
+          strokeWidth="17"
           strokeLinecap="round"
         />
-
-        {/* Small decorative dot */}
-        <Circle cx="76" cy="30" r="4.5" fill="#00F8FF" />
       </Svg>
 
       {showText && (
         <View style={[styles.textWrapper, layout === 'column' ? styles.textColumn : styles.textRow]}>
-          <Text style={[styles.eventText, { fontSize }]}>Event</Text>
-          <Text style={[styles.hubText, { fontSize }]}>Hub</Text>
+          <Text style={[styles.brandText, { fontSize }]}>EventHub</Text>
         </View>
       )}
     </View>
@@ -81,14 +62,9 @@ const styles = StyleSheet.create({
   textColumn: {
     marginTop: 10,
   },
-  eventText: {
-    fontWeight: '800',
-    color: '#120D26',
-    letterSpacing: -0.5,
-  },
-  hubText: {
-    fontWeight: '800',
-    color: '#5669FF',
+  brandText: {
+    fontWeight: '700',
+    color: '#37364A',
     letterSpacing: -0.5,
   },
 });

@@ -71,7 +71,7 @@ export default function SignInScreen({
         >
           {/* Logo Header */}
           <View style={styles.logoContainer}>
-            <EventHubLogo size="medium" layout="row" />
+            <EventHubLogo size="medium" layout="column" />
           </View>
 
           {/* Title */}
