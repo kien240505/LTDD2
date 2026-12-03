@@ -845,9 +845,21 @@ const styles = StyleSheet.create({
   },
   zoomBtn: {
     width: 44,
-    height: 40,
+    height: 38,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  zoomBadgeBtn: {
+    width: 44,
+    height: 26,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F8F9FE',
+  },
+  zoomBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#5669FF',
   },
   zoomDivider: {
     width: 24,
