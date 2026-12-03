@@ -4,15 +4,24 @@ import MapView, { Marker } from 'react-native-maps';
 import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 
-function buildGoogleTilesHtml({ pins, selectedPinId, centerLat, centerLng, zoom, mapType }) {
+function buildGoogleTilesHtml({
+  pins,
+  selectedPinId,
+  centerLat,
+  centerLng,
+  userLat,
+  userLng,
+  zoom,
+  mapType,
+}) {
   const pinsJson = JSON.stringify(
     pins.map((p) => ({
       id: p.id,
       title: p.title,
       price: p.price,
       color: p.pinColor || '#5669FF',
-      lat: p.coords?.latitude ?? 47.618,
-      lng: p.coords?.longitude ?? -122.135,
+      lat: p.coords?.latitude ?? 10.7769,
+      lng: p.coords?.longitude ?? 106.7009,
     }))
   );
   const lyrs = mapType === 'satellite' ? 'y' : 'm';
@@ -67,7 +76,11 @@ function buildGoogleTilesHtml({ pins, selectedPinId, centerLat, centerLng, zoom,
     renderPins(pins, selectedId);
 
     var userIcon = L.divIcon({ html: '<div class="user-dot"></div>', className: '', iconSize: [18, 18] });
-    L.marker([47.6175, -122.1365], { icon: userIcon }).addTo(map);
+    var userMarker = L.marker([${userLat}, ${userLng}], { icon: userIcon }).addTo(map);
+
+    window.setUserLocation = function(lat, lng) {
+      userMarker.setLatLng([lat, lng]);
+    };
 
     map.on('zoomend', function() {
       window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'zoom', zoom: map.getZoom() }));
@@ -91,6 +104,7 @@ const GoogleMapCanvas = forwardRef(function GoogleMapCanvas(
   {
     pins,
     selectedEvent,
+    userLocation,
     mapMode = 'google', // 'google' | 'native'
     mapType = 'standard', // 'standard' | 'satellite'
     zoomLevel = 14,
@@ -103,8 +117,10 @@ const GoogleMapCanvas = forwardRef(function GoogleMapCanvas(
   const nativeMapRef = useRef(null);
   const webViewRef = useRef(null);
 
-  const centerLat = selectedEvent?.coords?.latitude ?? 47.6175;
-  const centerLng = selectedEvent?.coords?.longitude ?? -122.1365;
+  const userLat = userLocation?.latitude ?? 10.7769;
+  const userLng = userLocation?.longitude ?? 106.7009;
+  const centerLat = selectedEvent?.coords?.latitude ?? userLat;
+  const centerLng = selectedEvent?.coords?.longitude ?? userLng;
 
   useImperativeHandle(ref, () => ({
     zoomBy(delta) {
@@ -144,6 +160,14 @@ const GoogleMapCanvas = forwardRef(function GoogleMapCanvas(
   }));
 
   useEffect(() => {
+    if (mapMode === 'google' && webViewRef.current && userLocation) {
+      webViewRef.current.injectJavaScript(
+        `window.setUserLocation && window.setUserLocation(${userLocation.latitude}, ${userLocation.longitude}); true;`
+      );
+    }
+  }, [userLocation?.latitude, userLocation?.longitude, mapMode]);
+
+  useEffect(() => {
     if (mapMode === 'google' && webViewRef.current) {
       const payload = JSON.stringify(
         pins.map((p) => ({
@@ -151,8 +175,8 @@ const GoogleMapCanvas = forwardRef(function GoogleMapCanvas(
           title: p.title,
           price: p.price,
           color: p.pinColor || '#5669FF',
-          lat: p.coords?.latitude ?? 47.618,
-          lng: p.coords?.longitude ?? -122.135,
+          lat: p.coords?.latitude ?? 10.7769,
+          lng: p.coords?.longitude ?? 106.7009,
         }))
       );
       const selId = JSON.stringify(selectedEvent?.id || '');
@@ -224,6 +248,8 @@ const GoogleMapCanvas = forwardRef(function GoogleMapCanvas(
           selectedPinId: selectedEvent?.id,
           centerLat,
           centerLng,
+          userLat,
+          userLng,
           zoom: zoomLevel,
           mapType,
         }),

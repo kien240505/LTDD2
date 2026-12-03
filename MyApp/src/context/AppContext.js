@@ -8,6 +8,7 @@ import {
   INITIAL_MESSAGES,
   INTEREST_CATALOG,
 } from '../data/mockData';
+import { getCurrentUserLocation } from '../utils/locationHelper';
 
 const AppContext = createContext(null);
 
@@ -63,7 +64,14 @@ export function AppProvider({ children }) {
   const [contacts] = useState(INITIAL_CONTACTS);
   const [conversations, setConversations] = useState(INITIAL_CONVERSATIONS);
   const [messages, setMessages] = useState(INITIAL_MESSAGES);
-  const [selectedCity, setSelectedCity] = useState('New York, USA');
+  const [selectedCity, setSelectedCity] = useState('TP. Hồ Chí Minh, VN');
+  const [userLocation, setUserLocation] = useState({
+    latitude: 10.7769,
+    longitude: 106.7009,
+    label: 'TP. Hồ Chí Minh, VN',
+    isRealGps: false,
+  });
+  const [isLocating, setIsLocating] = useState(false);
   const [activeFilters, setActiveFilters] = useState(DEFAULT_FILTERS);
   const [verificationTarget, setVerificationTarget] = useState('+1 2620 0323 7631');
   const [toast, setToast] = useState(null);
@@ -196,8 +204,8 @@ export function AppProvider({ children }) {
           'Community created event on EventHub. Join us for an unforgettable evening!',
         mapCoords: { x: 165, y: 295 },
         coords: {
-          latitude: 47.6175 + jitterLat,
-          longitude: -122.1365 + jitterLng,
+          latitude: (userLocation?.latitude ?? 10.7769) + jitterLat,
+          longitude: (userLocation?.longitude ?? 106.7009) + jitterLng,
         },
         pinColor: '#5669FF',
       };
@@ -205,8 +213,28 @@ export function AppProvider({ children }) {
       showToast('New event published!', 'success');
       return newEvent;
     },
-    [selectedCity, showToast]
+    [selectedCity, userLocation, showToast]
   );
+
+  const refreshUserLocation = useCallback(async () => {
+    setIsLocating(true);
+    const res = await getCurrentUserLocation();
+    setIsLocating(false);
+    if (res.error) {
+      showToast(res.error, 'error');
+      return null;
+    }
+    const nextLoc = {
+      latitude: res.coords.latitude,
+      longitude: res.coords.longitude,
+      label: res.label,
+      isRealGps: true,
+    };
+    setUserLocation(nextLoc);
+    setSelectedCity(res.label);
+    showToast(`Đã cập nhật vị trí: ${res.label}`, 'success');
+    return nextLoc;
+  }, [showToast]);
 
   const ensureConversationForContact = useCallback(
     (contactId) => {
@@ -512,6 +540,10 @@ export function AppProvider({ children }) {
     ensureConversationForContact,
     selectedCity,
     setSelectedCity,
+    userLocation,
+    setUserLocation,
+    isLocating,
+    refreshUserLocation,
     activeFilters,
     setActiveFilters,
     verificationTarget,

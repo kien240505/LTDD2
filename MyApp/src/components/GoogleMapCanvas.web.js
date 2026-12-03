@@ -4,14 +4,15 @@ import { View, StyleSheet } from 'react-native';
 const GoogleMapCanvas = forwardRef(function GoogleMapCanvas(
   {
     selectedEvent,
+    userLocation,
     mapType = 'standard',
     zoomLevel = 14,
     onZoomChange,
   },
   ref
 ) {
-  const lat = selectedEvent?.coords?.latitude ?? 47.6175;
-  const lng = selectedEvent?.coords?.longitude ?? -122.1365;
+  const lat = selectedEvent?.coords?.latitude ?? userLocation?.latitude ?? 10.7769;
+  const lng = selectedEvent?.coords?.longitude ?? userLocation?.longitude ?? 106.7009;
   const tParam = mapType === 'satellite' ? 'k' : 'm';
   const embedUrl = `https://maps.google.com/maps?q=${lat},${lng}&t=${tParam}&z=${zoomLevel}&output=embed`;
 

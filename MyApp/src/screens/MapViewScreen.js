@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { EventThumbnail } from '../components/EventThumbnails';
 import GoogleMapCanvas from '../components/GoogleMapCanvas';
+import { haversineDistanceKm, formatDistanceKm } from '../utils/locationHelper';
 import { useApp } from '../context/AppContext';
 
 const categories = [
@@ -28,11 +29,19 @@ const categories = [
 export default function MapViewScreen({ onBack, onSelectEvent }) {
   const insets = useSafeAreaInsets();
   const mapRef = useRef(null);
-  const { events, bookmarkedIds, toggleBookmark, setSelectedEventId, showToast } =
-    useApp();
+  const {
+    events,
+    bookmarkedIds,
+    toggleBookmark,
+    setSelectedEventId,
+    userLocation,
+    isLocating,
+    refreshUserLocation,
+    showToast,
+  } = useApp();
 
   const [activeCategory, setActiveCategory] = useState('all');
-  const [selectedPinId, setSelectedPinId] = useState('2');
+  const [selectedPinId, setSelectedPinId] = useState('vn-1');
   const [searchQuery, setSearchQuery] = useState('');
   const [mapMode, setMapMode] = useState('google'); // 'google' | 'native'
   const [mapType, setMapType] = useState('standard'); // 'standard' | 'satellite'
@@ -40,22 +49,32 @@ export default function MapViewScreen({ onBack, onSelectEvent }) {
 
   const mapPins = events.filter((e) => !e.isPast);
 
-  const visiblePins = mapPins.filter((pin) => {
-    const q = searchQuery.trim().toLowerCase();
-    const matchesSearch =
-      !q ||
-      pin.title.toLowerCase().includes(q) ||
-      pin.location.toLowerCase().includes(q) ||
-      pin.category.toLowerCase().includes(q);
-    const matchesCategory =
-      activeCategory === 'all' || pin.category === activeCategory;
-    return matchesSearch && matchesCategory;
-  });
+  const visiblePins = mapPins
+    .filter((pin) => {
+      const q = searchQuery.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        pin.title.toLowerCase().includes(q) ||
+        pin.location.toLowerCase().includes(q) ||
+        pin.category.toLowerCase().includes(q);
+      const matchesCategory =
+        activeCategory === 'all' || pin.category === activeCategory;
+      return matchesSearch && matchesCategory;
+    })
+    .sort((a, b) => {
+      const distA = haversineDistanceKm(userLocation, a.coords) ?? 99999;
+      const distB = haversineDistanceKm(userLocation, b.coords) ?? 99999;
+      return distA - distB;
+    });
 
   const selectedEvent =
     visiblePins.find((pin) => pin.id === selectedPinId) ||
     visiblePins[0] ||
     null;
+
+  const selectedDistance = selectedEvent
+    ? formatDistanceKm(haversineDistanceKm(userLocation, selectedEvent.coords))
+    : '';
 
   const isBookmarked = selectedEvent
     ? bookmarkedIds.includes(selectedEvent.id)
@@ -76,6 +95,25 @@ export default function MapViewScreen({ onBack, onSelectEvent }) {
     }
   };
 
+  const handleLocateMe = async () => {
+    const loc = await refreshUserLocation();
+    const targetLoc = loc || userLocation;
+    if (targetLoc && mapRef.current) {
+      mapRef.current.recenter(targetLoc.latitude, targetLoc.longitude, 14);
+    }
+    if (loc) {
+      const sorted = [...visiblePins].sort((a, b) => {
+        const dA = haversineDistanceKm(loc, a.coords) ?? 99999;
+        const dB = haversineDistanceKm(loc, b.coords) ?? 99999;
+        return dA - dB;
+      });
+      if (sorted[0]) {
+        setSelectedPinId(sorted[0].id);
+      }
+    }
+    setZoomLevel(14);
+  };
+
   const handleRecenter = () => {
     const target = selectedEvent || visiblePins[0] || mapPins[0];
     if (target) {
@@ -85,14 +123,16 @@ export default function MapViewScreen({ onBack, onSelectEvent }) {
       }
     }
     setZoomLevel(14);
-    showToast('Centered on Google Maps', 'info');
+    showToast('Centered on event location', 'info');
   };
 
   const handleOpenInGoogleMaps = async () => {
     if (!selectedEvent) return;
-    const lat = selectedEvent.coords?.latitude ?? 47.6175;
-    const lng = selectedEvent.coords?.longitude ?? -122.1365;
-    const url = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+    const lat = selectedEvent.coords?.latitude ?? 10.7769;
+    const lng = selectedEvent.coords?.longitude ?? 106.7009;
+    const url = userLocation?.isRealGps
+      ? `https://www.google.com/maps/dir/?api=1&origin=${userLocation.latitude},${userLocation.longitude}&destination=${lat},${lng}`
+      : `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
     try {
       await Linking.openURL(url);
     } catch (_) {
@@ -109,6 +149,7 @@ export default function MapViewScreen({ onBack, onSelectEvent }) {
         ref={mapRef}
         pins={visiblePins}
         selectedEvent={selectedEvent}
+        userLocation={userLocation}
         mapMode={mapMode}
         mapType={mapType}
         zoomLevel={zoomLevel}
@@ -157,9 +198,14 @@ export default function MapViewScreen({ onBack, onSelectEvent }) {
           <TouchableOpacity
             style={styles.locateBtn}
             activeOpacity={0.8}
-            onPress={handleRecenter}
+            onPress={handleLocateMe}
+            disabled={isLocating}
           >
-            <Ionicons name="locate" size={20} color="#5669FF" />
+            <Ionicons
+              name={isLocating ? 'hourglass-outline' : 'locate'}
+              size={20}
+              color="#5669FF"
+            />
           </TouchableOpacity>
         </View>
 
@@ -253,6 +299,28 @@ export default function MapViewScreen({ onBack, onSelectEvent }) {
               ]}
             >
               {mapType === 'satellite' ? 'Satellite' : 'Streets'}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.layerChip,
+              userLocation?.isRealGps && styles.layerChipActive,
+            ]}
+            onPress={handleLocateMe}
+            disabled={isLocating}
+          >
+            <Ionicons
+              name="navigate-circle"
+              size={14}
+              color={userLocation?.isRealGps ? '#FFFFFF' : '#5669FF'}
+            />
+            <Text
+              style={[
+                styles.layerChipText,
+                userLocation?.isRealGps && styles.layerChipTextActive,
+              ]}
+            >
+              {isLocating ? 'Đang định vị...' : 'Vị trí của tôi'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -364,6 +432,7 @@ export default function MapViewScreen({ onBack, onSelectEvent }) {
                 <View style={styles.cardHeaderRow}>
                   <Text style={styles.cardDateText}>
                     {selectedEvent.shortDate}
+                    {selectedDistance ? ` • ${selectedDistance}` : ''}
                   </Text>
                   <TouchableOpacity
                     onPress={() => toggleBookmark(selectedEvent.id)}

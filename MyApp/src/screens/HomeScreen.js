@@ -20,6 +20,7 @@ import InviteIllustration from '../components/InviteIllustration';
 import MessageModal from '../components/MessageModal';
 import CreateEventModal from '../components/CreateEventModal';
 import { CITIES } from '../data/mockData';
+import { haversineDistanceKm, formatDistanceKm } from '../utils/locationHelper';
 import { useApp } from '../context/AppContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -51,6 +52,9 @@ export default function HomeScreen({
     setSelectedEventId,
     selectedCity,
     setSelectedCity,
+    userLocation,
+    isLocating,
+    refreshUserLocation,
     notifications,
     user,
     updateUserProfile,
@@ -66,13 +70,33 @@ export default function HomeScreen({
   const [showMessageModal, setShowMessageModal] = useState(false);
   const [drawerInfoModal, setDrawerInfoModal] = useState(null); // 'contact' | 'settings' | 'faq'
 
-  const upcomingEvents = events.filter((e) => {
-    if (e.isPast) return false;
-    if (activeCategory !== 'all' && e.category !== activeCategory) return false;
-    return true;
-  });
+  const upcomingEvents = events
+    .filter((e) => {
+      if (e.isPast) return false;
+      if (activeCategory !== 'all' && e.category !== activeCategory) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      const aMatch =
+        selectedCity !== 'All Cities' &&
+        (a.city === selectedCity || a.location.includes(selectedCity));
+      const bMatch =
+        selectedCity !== 'All Cities' &&
+        (b.city === selectedCity || b.location.includes(selectedCity));
+      if (aMatch !== bMatch) return aMatch ? -1 : 1;
+      const distA = haversineDistanceKm(userLocation, a.coords) ?? 99999;
+      const distB = haversineDistanceKm(userLocation, b.coords) ?? 99999;
+      return distA - distB;
+    });
 
-  const nearbyEvents = events.filter((e) => !e.isPast && e.isNearby);
+  const nearbyEvents = events
+    .filter((e) => !e.isPast)
+    .map((e) => ({
+      ...e,
+      distanceKm: haversineDistanceKm(userLocation, e.coords),
+    }))
+    .sort((a, b) => (a.distanceKm ?? 99999) - (b.distanceKm ?? 99999));
+
   const hasUnreadNotifs = notifications.some((n) => n.unread);
 
   // Animation values for 3D Drawer Effect
@@ -411,8 +435,8 @@ export default function HomeScreen({
             </TouchableOpacity>
           </View>
 
-          {/* Nearby preview cards */}
-          {nearbyEvents.slice(0, 2).map((ev) => (
+          {/* Nearby preview cards sorted by GPS distance */}
+          {nearbyEvents.slice(0, 4).map((ev) => (
             <TouchableOpacity
               key={ev.id}
               onPress={() => {
@@ -431,13 +455,22 @@ export default function HomeScreen({
                 style={styles.nearbyImg}
               />
               <View style={styles.nearbyContent}>
-                <Text style={styles.nearbyDate}>{ev.shortDate}</Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={styles.nearbyDate}>{ev.shortDate}</Text>
+                  {ev.distanceKm != null && (
+                    <Text style={styles.distanceTag}>
+                      {formatDistanceKm(ev.distanceKm)}
+                    </Text>
+                  )}
+                </View>
                 <Text style={styles.nearbyTitle} numberOfLines={1}>
                   {ev.title}
                 </Text>
                 <View style={styles.cardLocationRow}>
                   <Feather name="map-pin" size={12} color="#747688" />
-                  <Text style={styles.cardLocationText}>{ev.location}</Text>
+                  <Text style={styles.cardLocationText} numberOfLines={1}>
+                    {ev.location}
+                  </Text>
                 </View>
               </View>
             </TouchableOpacity>
@@ -554,8 +587,23 @@ export default function HomeScreen({
           activeOpacity={1}
           onPress={() => setShowCityModal(false)}
         >
-          <View style={styles.modalCard}>
+          <View style={styles.modalCard} onStartShouldSetResponder={() => true}>
             <Text style={styles.modalTitle}>Select Location</Text>
+
+            <TouchableOpacity
+              style={styles.gpsBtn}
+              onPress={async () => {
+                const loc = await refreshUserLocation();
+                if (loc) setShowCityModal(false);
+              }}
+              disabled={isLocating}
+            >
+              <Ionicons name="locate" size={18} color="#FFFFFF" />
+              <Text style={styles.gpsBtnText}>
+                {isLocating ? 'Đang lấy vị trí GPS...' : 'Dùng vị trí GPS hiện tại của tôi'}
+              </Text>
+            </TouchableOpacity>
+
             {CITIES.map((city) => {
               const active = selectedCity === city;
               return (
@@ -1156,5 +1204,30 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.6,
+  },
+  gpsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#5669FF',
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    marginBottom: 10,
+  },
+  gpsBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  distanceTag: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#29D697',
+    backgroundColor: '#E9FBF4',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 8,
   },
 });
