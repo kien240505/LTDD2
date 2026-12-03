@@ -3,6 +3,8 @@ import {
   INITIAL_EVENTS,
   INITIAL_ORGANIZERS,
   INITIAL_NOTIFICATIONS,
+  INITIAL_CONTACTS,
+  INITIAL_CONVERSATIONS,
   INITIAL_MESSAGES,
   INTEREST_CATALOG,
 } from '../data/mockData';
@@ -37,6 +39,7 @@ export function AppProvider({ children }) {
   const [user, setUser] = useState({
     name: 'Nguyễn Văn Kiên',
     email: 'nvk24052005@gmail.com',
+    avatarUri: null,
     about:
       'Enjoy your favorite dishes with lovely friends and family and have a great time. Always excited to discover live concerts, art showcases, and community festivals.',
     following: 350,
@@ -57,6 +60,8 @@ export function AppProvider({ children }) {
   const [followingOrgIds, setFollowingOrgIds] = useState([]);
   const [bookedTickets, setBookedTickets] = useState([]);
   const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
+  const [contacts] = useState(INITIAL_CONTACTS);
+  const [conversations, setConversations] = useState(INITIAL_CONVERSATIONS);
   const [messages, setMessages] = useState(INITIAL_MESSAGES);
   const [selectedCity, setSelectedCity] = useState('New York, USA');
   const [activeFilters, setActiveFilters] = useState(DEFAULT_FILTERS);
@@ -161,6 +166,9 @@ export function AppProvider({ children }) {
   const addEvent = useCallback(
     (newEventInput) => {
       const id = String(Date.now());
+      const jitterLat = ((Date.now() % 17) - 8) * 0.0012;
+      const jitterLng = ((Date.now() % 19) - 9) * 0.0012;
+      const hasCustomImage = !!newEventInput.imageUrl;
       const newEvent = {
         id,
         title: newEventInput.title.trim(),
@@ -176,7 +184,9 @@ export function AppProvider({ children }) {
         price: Number(newEventInput.price) || 40,
         goingCount: 1,
         thumbType: 'gala',
-        useLocalHero: true,
+        useLocalHero: !hasCustomImage,
+        customImage: hasCustomImage,
+        imageUrl: newEventInput.imageUrl || undefined,
         organizerId: 'org-ashfak',
         timeSlot: 'this_week',
         isPast: false,
@@ -184,7 +194,11 @@ export function AppProvider({ children }) {
         description:
           newEventInput.description ||
           'Community created event on EventHub. Join us for an unforgettable evening!',
-        mapCoords: { x: 165, y: 255 },
+        mapCoords: { x: 165, y: 295 },
+        coords: {
+          latitude: 47.6175 + jitterLat,
+          longitude: -122.1365 + jitterLng,
+        },
         pinColor: '#5669FF',
       };
       setEvents((prev) => [newEvent, ...prev]);
@@ -194,20 +208,146 @@ export function AppProvider({ children }) {
     [selectedCity, showToast]
   );
 
+  const ensureConversationForContact = useCallback(
+    (contactId) => {
+      const existing = conversations.find((c) => c.id === contactId);
+      if (existing) return existing;
+      const contact = contacts.find((c) => c.id === contactId);
+      if (!contact) return null;
+      const created = {
+        id: contact.id,
+        title: contact.name,
+        subtitle: contact.role,
+        memberIds: [contact.id],
+        isGroup: false,
+        avatar: contact.avatar,
+      };
+      setConversations((prev) =>
+        prev.some((c) => c.id === created.id) ? prev : [created, ...prev]
+      );
+      return created;
+    },
+    [conversations, contacts]
+  );
+
   const sendMessage = useCallback(
-    (organizerId, text) => {
-      if (!text.trim()) return;
+    (threadId, text) => {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      ensureConversationForContact(threadId);
+      const timeLabel = new Date().toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
       const msg = {
-        id: `m-${Date.now()}`,
-        organizerId,
+        id: `m-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        threadId,
         senderName: user.name,
-        text: text.trim(),
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        text: trimmed,
+        time: timeLabel,
         isMe: true,
       };
       setMessages((prev) => [...prev, msg]);
+
+      // Simulated reply from contact/group so messaging feels interactive
+      const targetConv = conversations.find((c) => c.id === threadId);
+      const replyContact =
+        contacts.find(
+          (c) =>
+            c.id === threadId ||
+            (targetConv && targetConv.memberIds?.includes(c.id))
+        ) || contacts[0];
+      if (replyContact) {
+        setTimeout(() => {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `m-rep-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              threadId,
+              senderName: replyContact.name,
+              text: 'Got your message! See you at the event 🎉',
+              time: new Date().toLocaleTimeString([], {
+                hour: '2-digit',
+                minute: '2-digit',
+              }),
+              isMe: false,
+            },
+          ]);
+        }, 700);
+      }
     },
-    [user.name]
+    [user.name, ensureConversationForContact, conversations, contacts]
+  );
+
+  const sendToMultipleRecipients = useCallback(
+    ({ memberIds, text, asGroup = true }) => {
+      const trimmed = text.trim();
+      if (!trimmed || !memberIds || memberIds.length === 0) return null;
+
+      if (memberIds.length === 1) {
+        const singleId = memberIds[0];
+        ensureConversationForContact(singleId);
+        sendMessage(singleId, trimmed);
+        showToast('Message sent!', 'success');
+        return singleId;
+      }
+
+      if (asGroup) {
+        const selectedContacts = contacts.filter((c) =>
+          memberIds.includes(c.id)
+        );
+        const firstTwo = selectedContacts
+          .slice(0, 2)
+          .map((c) => c.name.split(' ')[0])
+          .join(', ');
+        const extra =
+          selectedContacts.length > 2 ? ` +${selectedContacts.length - 2}` : '';
+        const groupId = `grp-${Date.now()}`;
+        const newGroup = {
+          id: groupId,
+          title: `Group: ${firstTwo}${extra}`,
+          subtitle: selectedContacts.map((c) => c.name).join(', '),
+          memberIds,
+          isGroup: true,
+          avatar: selectedContacts[0]?.avatar,
+        };
+        setConversations((prev) => [newGroup, ...prev]);
+        const msg = {
+          id: `m-${Date.now()}`,
+          threadId: groupId,
+          senderName: user.name,
+          text: trimmed,
+          time: new Date().toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+          isMe: true,
+        };
+        setMessages((prev) => [...prev, msg]);
+        showToast(`Group created & sent to ${memberIds.length} people!`, 'success');
+        return groupId;
+      }
+
+      // Broadcast individually to every selected person
+      memberIds.forEach((cid, idx) => {
+        ensureConversationForContact(cid);
+        const msg = {
+          id: `m-${Date.now()}-${idx}`,
+          threadId: cid,
+          senderName: user.name,
+          text: trimmed,
+          time: new Date().toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+          isMe: true,
+        };
+        setMessages((prev) => [...prev, msg]);
+      });
+      showToast(`Sent message to ${memberIds.length} people!`, 'success');
+      return memberIds[0];
+    },
+    [contacts, user.name, ensureConversationForContact, sendMessage, showToast]
   );
 
   const acceptInviteNotification = useCallback(
@@ -364,8 +504,12 @@ export function AppProvider({ children }) {
     setNotifications,
     acceptInviteNotification,
     rejectInviteNotification,
+    contacts,
+    conversations,
     messages,
     sendMessage,
+    sendToMultipleRecipients,
+    ensureConversationForContact,
     selectedCity,
     setSelectedCity,
     activeFilters,

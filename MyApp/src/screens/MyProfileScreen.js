@@ -13,7 +13,8 @@ import {
   TextInput,
 } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
-import { INTEREST_CATALOG } from '../data/mockData';
+import { INTEREST_CATALOG, AVATAR_PRESETS } from '../data/mockData';
+import { pickImageFromLibrary, takePhotoWithCamera } from '../utils/imagePickerHelper';
 import { useApp } from '../context/AppContext';
 
 export default function MyProfileScreen({ onBack }) {
@@ -22,8 +23,37 @@ export default function MyProfileScreen({ onBack }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showInterestModal, setShowInterestModal] = useState(false);
+  const [showAvatarModal, setShowAvatarModal] = useState(false);
   const [draftName, setDraftName] = useState(user.name);
   const [draftAbout, setDraftAbout] = useState(user.about);
+
+  const avatarSource = user.avatarUri
+    ? { uri: user.avatarUri }
+    : require('../../assets/user_avatar.png');
+
+  const handlePickAvatar = async () => {
+    const res = await pickImageFromLibrary({ aspect: [1, 1] });
+    if (res.error) {
+      showToast(res.error, 'error');
+      return;
+    }
+    if (res.uri) {
+      updateUserProfile({ avatarUri: res.uri });
+      setShowAvatarModal(false);
+    }
+  };
+
+  const handleTakeAvatarPhoto = async () => {
+    const res = await takePhotoWithCamera({ aspect: [1, 1] });
+    if (res.error) {
+      showToast(res.error, 'error');
+      return;
+    }
+    if (res.uri) {
+      updateUserProfile({ avatarUri: res.uri });
+      setShowAvatarModal(false);
+    }
+  };
 
   const openEditProfile = () => {
     setDraftName(user.name);
@@ -73,13 +103,22 @@ export default function MyProfileScreen({ onBack }) {
         >
           {/* User Avatar & Name */}
           <View style={styles.profileHeader}>
-            <View style={styles.avatarWrap}>
-              <Image
-                source={require('../../assets/user_avatar.png')}
-                style={styles.avatarImg}
-                resizeMode="cover"
-              />
-            </View>
+            <TouchableOpacity
+              style={styles.avatarTouchWrap}
+              activeOpacity={0.85}
+              onPress={() => setShowAvatarModal(true)}
+            >
+              <View style={styles.avatarWrap}>
+                <Image
+                  source={avatarSource}
+                  style={styles.avatarImg}
+                  resizeMode="cover"
+                />
+              </View>
+              <View style={styles.cameraBadge}>
+                <Feather name="camera" size={14} color="#FFFFFF" />
+              </View>
+            </TouchableOpacity>
 
             <Text style={styles.userName}>{user.name}</Text>
 
@@ -186,6 +225,18 @@ export default function MyProfileScreen({ onBack }) {
               </TouchableOpacity>
             </View>
 
+            <TouchableOpacity
+              style={styles.editAvatarRow}
+              onPress={() => {
+                setShowEditModal(false);
+                setShowAvatarModal(true);
+              }}
+            >
+              <Image source={avatarSource} style={styles.editMiniAvatar} />
+              <Text style={styles.editAvatarText}>Change Profile Photo</Text>
+              <Feather name="chevron-right" size={18} color="#5669FF" />
+            </TouchableOpacity>
+
             <Text style={styles.inputLabel}>Full Name</Text>
             <TextInput
               style={styles.modalInput}
@@ -260,6 +311,78 @@ export default function MyProfileScreen({ onBack }) {
             >
               <Text style={styles.saveBtnText}>DONE</Text>
             </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+      {/* Change Profile Photo Modal */}
+      <Modal
+        visible={showAvatarModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowAvatarModal(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Change Profile Photo</Text>
+              <TouchableOpacity onPress={() => setShowAvatarModal(false)}>
+                <Feather name="x" size={22} color="#120D26" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.avatarPreviewCenter}>
+              <Image source={avatarSource} style={styles.modalAvatarPreview} />
+            </View>
+
+            <View style={styles.photoOptionsRow}>
+              <TouchableOpacity
+                style={styles.photoOptionBtn}
+                onPress={handlePickAvatar}
+              >
+                <Feather name="image" size={16} color="#FFFFFF" />
+                <Text style={styles.photoOptionText}>Gallery</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.photoOptionBtn, { backgroundColor: '#120D26' }]}
+                onPress={handleTakeAvatarPhoto}
+              >
+                <Feather name="camera" size={16} color="#FFFFFF" />
+                <Text style={styles.photoOptionText}>Camera</Text>
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.inputLabel}>Or choose a preset avatar</Text>
+            <View style={styles.presetAvatarRow}>
+              {AVATAR_PRESETS.map((uri, idx) => (
+                <TouchableOpacity
+                  key={idx}
+                  onPress={() => {
+                    updateUserProfile({ avatarUri: uri });
+                    setShowAvatarModal(false);
+                  }}
+                >
+                  <Image
+                    source={{ uri }}
+                    style={[
+                      styles.presetAvatarImg,
+                      user.avatarUri === uri && styles.presetAvatarSelected,
+                    ]}
+                  />
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {user.avatarUri && (
+              <TouchableOpacity
+                style={styles.resetAvatarBtn}
+                onPress={() => {
+                  updateUserProfile({ avatarUri: null });
+                  setShowAvatarModal(false);
+                }}
+              >
+                <Text style={styles.resetAvatarText}>Reset to Default Photo</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       </Modal>
@@ -501,5 +624,97 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     letterSpacing: 0.7,
+  },
+  avatarTouchWrap: {
+    position: 'relative',
+  },
+  cameraBadge: {
+    position: 'absolute',
+    bottom: 2,
+    right: 2,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#5669FF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  editAvatarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F5F7FF',
+    padding: 10,
+    borderRadius: 14,
+    marginBottom: 8,
+    gap: 12,
+  },
+  editMiniAvatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+  },
+  editAvatarText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#5669FF',
+  },
+  avatarPreviewCenter: {
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  modalAvatarPreview: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    borderWidth: 2,
+    borderColor: '#5669FF',
+  },
+  photoOptionsRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 14,
+  },
+  photoOptionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#5669FF',
+    height: 44,
+    borderRadius: 12,
+    gap: 8,
+  },
+  photoOptionText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  presetAvatarRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 4,
+    marginBottom: 12,
+  },
+  presetAvatarImg: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  presetAvatarSelected: {
+    borderColor: '#5669FF',
+  },
+  resetAvatarBtn: {
+    alignItems: 'center',
+    paddingVertical: 10,
+  },
+  resetAvatarText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#EF4444',
   },
 });

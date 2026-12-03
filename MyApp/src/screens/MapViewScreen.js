@@ -7,21 +7,15 @@ import {
   TouchableOpacity,
   ScrollView,
   StatusBar,
-  Dimensions,
-  Animated,
-  PanResponder,
+  Image,
+  Linking,
+  Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather, Ionicons } from '@expo/vector-icons';
-import Svg, { Path, Rect, Circle, Text as SvgText } from 'react-native-svg';
 import { EventThumbnail } from '../components/EventThumbnails';
+import GoogleMapCanvas from '../components/GoogleMapCanvas';
 import { useApp } from '../context/AppContext';
-
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
-const MAP_CANVAS_W = Math.max(SCREEN_WIDTH * 1.8, 720);
-const MAP_CANVAS_H = Math.max(SCREEN_HEIGHT * 1.6, 1080);
-const MAP_OFFSET_X = (MAP_CANVAS_W - SCREEN_WIDTH) / 2;
-const MAP_OFFSET_Y = (MAP_CANVAS_H - SCREEN_HEIGHT) / 2;
 
 const categories = [
   { id: 'all', name: 'All', color: '#120D26', icon: 'apps' },
@@ -33,140 +27,16 @@ const categories = [
 
 export default function MapViewScreen({ onBack, onSelectEvent }) {
   const insets = useSafeAreaInsets();
+  const mapRef = useRef(null);
   const { events, bookmarkedIds, toggleBookmark, setSelectedEventId, showToast } =
     useApp();
 
   const [activeCategory, setActiveCategory] = useState('all');
   const [selectedPinId, setSelectedPinId] = useState('2');
   const [searchQuery, setSearchQuery] = useState('');
-  const [zoomLevel, setZoomLevel] = useState(1);
-
-  const pan = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
-  const scaleAnim = useRef(new Animated.Value(1)).current;
-  const currentPan = useRef({ x: 0, y: 0 });
-  const zoomRef = useRef(1);
-  const pinchStartDist = useRef(null);
-  const pinchStartScale = useRef(1);
-  const isPinching = useRef(false);
-  const lastTapRef = useRef(0);
-
-  const clampScale = (val) => Math.max(0.7, Math.min(2.4, val));
-
-  const clampPan = (x, y, scale = zoomRef.current) => {
-    const maxX = MAP_OFFSET_X * scale + 80;
-    const maxY = MAP_OFFSET_Y * scale + 80;
-    return {
-      x: Math.max(-maxX, Math.min(maxX, x)),
-      y: Math.max(-maxY, Math.min(maxY, y)),
-    };
-  };
-
-  const getTouchDistance = (touches) => {
-    const [a, b] = touches;
-    return Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY);
-  };
-
-  const applyZoomImmediate = (nextScale) => {
-    const clamped = clampScale(nextScale);
-    zoomRef.current = clamped;
-    scaleAnim.setValue(clamped);
-    setZoomLevel(Number(clamped.toFixed(2)));
-  };
-
-  const animateZoomTo = (nextScale) => {
-    const clamped = clampScale(Number(nextScale.toFixed(2)));
-    zoomRef.current = clamped;
-    setZoomLevel(clamped);
-    Animated.spring(scaleAnim, {
-      toValue: clamped,
-      useNativeDriver: false,
-      friction: 7,
-    }).start();
-    const clampedPan = clampPan(currentPan.current.x, currentPan.current.y, clamped);
-    if (
-      clampedPan.x !== currentPan.current.x ||
-      clampedPan.y !== currentPan.current.y
-    ) {
-      currentPan.current = clampedPan;
-      Animated.spring(pan, {
-        toValue: clampedPan,
-        useNativeDriver: false,
-        friction: 7,
-      }).start();
-    }
-  };
-
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: (evt) => evt.nativeEvent.touches.length === 2,
-      onMoveShouldSetPanResponder: (evt, gestureState) =>
-        evt.nativeEvent.touches.length === 2 ||
-        Math.abs(gestureState.dx) > 4 ||
-        Math.abs(gestureState.dy) > 4,
-      onPanResponderGrant: (evt) => {
-        if (evt.nativeEvent.touches.length === 2) {
-          isPinching.current = true;
-          pinchStartDist.current = getTouchDistance(evt.nativeEvent.touches);
-          pinchStartScale.current = zoomRef.current;
-        } else {
-          isPinching.current = false;
-          pan.setOffset({ x: currentPan.current.x, y: currentPan.current.y });
-          pan.setValue({ x: 0, y: 0 });
-        }
-      },
-      onPanResponderMove: (evt, gestureState) => {
-        const touches = evt.nativeEvent.touches;
-        if (touches.length === 2) {
-          const dist = getTouchDistance(touches);
-          if (!isPinching.current || !pinchStartDist.current) {
-            isPinching.current = true;
-            pinchStartDist.current = dist;
-            pinchStartScale.current = zoomRef.current;
-            pan.flattenOffset();
-            return;
-          }
-          const ratio = dist / pinchStartDist.current;
-          applyZoomImmediate(pinchStartScale.current * ratio);
-        } else if (!isPinching.current) {
-          pan.setValue({ x: gestureState.dx, y: gestureState.dy });
-        }
-      },
-      onPanResponderRelease: (_, gestureState) => {
-        if (isPinching.current) {
-          isPinching.current = false;
-          pinchStartDist.current = null;
-          animateZoomTo(zoomRef.current);
-          return;
-        }
-        pan.flattenOffset();
-        if (Math.abs(gestureState.dx) < 4 && Math.abs(gestureState.dy) < 4) {
-          const now = Date.now();
-          if (now - lastTapRef.current < 280) {
-            animateZoomTo(zoomRef.current >= 1.5 ? 1 : 1.6);
-            lastTapRef.current = 0;
-          } else {
-            lastTapRef.current = now;
-          }
-          return;
-        }
-        const clamped = clampPan(
-          currentPan.current.x + gestureState.dx,
-          currentPan.current.y + gestureState.dy
-        );
-        currentPan.current = clamped;
-        Animated.spring(pan, {
-          toValue: clamped,
-          useNativeDriver: false,
-          friction: 7,
-        }).start();
-      },
-      onPanResponderTerminate: () => {
-        isPinching.current = false;
-        pinchStartDist.current = null;
-        pan.flattenOffset();
-      },
-    })
-  ).current;
+  const [mapMode, setMapMode] = useState('google'); // 'google' | 'native'
+  const [mapType, setMapType] = useState('standard'); // 'standard' | 'satellite'
+  const [zoomLevel, setZoomLevel] = useState(14);
 
   const mapPins = events.filter((e) => !e.isPast);
 
@@ -191,51 +61,42 @@ export default function MapViewScreen({ onBack, onSelectEvent }) {
     ? bookmarkedIds.includes(selectedEvent.id)
     : false;
 
-  const animatePanTo = (x, y) => {
-    const clamped = clampPan(x, y);
-    currentPan.current = clamped;
-    Animated.spring(pan, {
-      toValue: clamped,
-      useNativeDriver: false,
-      friction: 7,
-    }).start();
-  };
-
   const handleSelectPin = (pin) => {
     setSelectedPinId(pin.id);
-    const targetX = SCREEN_WIDTH / 2 - (pin.mapCoords?.x || 180);
-    const targetY = SCREEN_HEIGHT * 0.45 - (pin.mapCoords?.y || 320);
-    animatePanTo(targetX * 0.6, targetY * 0.6);
+    if (pin.coords && mapRef.current) {
+      mapRef.current.recenter(pin.coords.latitude, pin.coords.longitude, zoomLevel);
+    }
   };
 
   const handleZoom = (delta) => {
-    animateZoomTo(zoomRef.current + delta);
+    if (mapRef.current) {
+      mapRef.current.zoomBy(delta);
+    } else {
+      setZoomLevel((z) => Math.max(10, Math.min(19, z + delta)));
+    }
   };
 
   const handleRecenter = () => {
-    animatePanTo(0, 0);
-    animateZoomTo(1);
-    const firstPin = visiblePins[0] || mapPins[0];
-    if (firstPin) {
-      setSelectedPinId(firstPin.id);
+    const target = selectedEvent || visiblePins[0] || mapPins[0];
+    if (target) {
+      setSelectedPinId(target.id);
+      if (target.coords && mapRef.current) {
+        mapRef.current.recenter(target.coords.latitude, target.coords.longitude, 14);
+      }
     }
-    showToast('Centered on your location', 'info');
+    setZoomLevel(14);
+    showToast('Centered on Google Maps', 'info');
   };
 
-  const getPinIcon = (category) => {
-    switch (category) {
-      case 'food':
-        return 'restaurant';
-      case 'sports':
-        return 'basketball';
-      case 'art':
-        return 'color-palette';
-      case 'business':
-        return 'briefcase';
-      case 'family':
-        return 'people';
-      default:
-        return 'musical-notes';
+  const handleOpenInGoogleMaps = async () => {
+    if (!selectedEvent) return;
+    const lat = selectedEvent.coords?.latitude ?? 47.6175;
+    const lng = selectedEvent.coords?.longitude ?? -122.1365;
+    const url = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+    try {
+      await Linking.openURL(url);
+    } catch (_) {
+      showToast('Could not open Google Maps app', 'error');
     }
   };
 
@@ -243,217 +104,23 @@ export default function MapViewScreen({ onBack, onSelectEvent }) {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
-      {/* Interactive Pannable & Zoomable Map Canvas */}
-      <Animated.View
-        {...panResponder.panHandlers}
-        style={[
-          styles.mapCanvas,
-          {
-            width: MAP_CANVAS_W,
-            height: MAP_CANVAS_H,
-            left: -MAP_OFFSET_X,
-            top: -MAP_OFFSET_Y,
-            transform: [
-              { translateX: pan.x },
-              { translateY: pan.y },
-              { scale: scaleAnim },
-            ],
-          },
-        ]}
-      >
-        <Svg
-          width={MAP_CANVAS_W}
-          height={MAP_CANVAS_H}
-          viewBox={`0 0 ${MAP_CANVAS_W} ${MAP_CANVAS_H}`}
-        >
-          {/* Base Map Land */}
-          <Rect x="0" y="0" width={MAP_CANVAS_W} height={MAP_CANVAS_H} fill="#F1F3F6" />
-
-          {/* Urban City Blocks */}
-          <Rect x={MAP_OFFSET_X + 30} y={MAP_OFFSET_Y + 235} width="95" height="90" rx="8" fill="#E9ECEF" />
-          <Rect x={MAP_OFFSET_X + 165} y={MAP_OFFSET_Y + 235} width="110" height="120" rx="8" fill="#E9ECEF" />
-          <Rect x={MAP_OFFSET_X + 165} y={MAP_OFFSET_Y + 395} width="120" height="95" rx="8" fill="#E9ECEF" />
-          <Rect x={MAP_OFFSET_X + 35} y={MAP_OFFSET_Y + 395} width="90" height="110" rx="8" fill="#E9ECEF" />
-
-          {/* Park Green Areas */}
-          <Path
-            d={`M ${MAP_OFFSET_X - 60} ${MAP_OFFSET_Y + 190} Q ${MAP_OFFSET_X + 75} ${MAP_OFFSET_Y + 130} ${MAP_OFFSET_X + 145} ${MAP_OFFSET_Y + 225} T ${MAP_OFFSET_X + 55} ${MAP_OFFSET_Y + 375} Z`}
-            fill="#DCEFE3"
-          />
-          <Path
-            d={`M ${MAP_OFFSET_X + SCREEN_WIDTH - 130} ${MAP_OFFSET_Y + 270} Q ${MAP_OFFSET_X + SCREEN_WIDTH - 10} ${MAP_OFFSET_Y + 210} ${MAP_OFFSET_X + SCREEN_WIDTH + 90} ${MAP_OFFSET_Y + 340} L ${MAP_OFFSET_X + SCREEN_WIDTH + 90} ${MAP_OFFSET_Y + 470} L ${MAP_OFFSET_X + SCREEN_WIDTH - 110} ${MAP_OFFSET_Y + 445} Z`}
-            fill="#DCEFE3"
-          />
-
-          {/* Scenic River / Lake */}
-          <Path
-            d={`M 0 ${MAP_OFFSET_Y + 560} Q ${MAP_CANVAS_W * 0.35} ${MAP_OFFSET_Y + 520} ${MAP_CANVAS_W * 0.7} ${MAP_OFFSET_Y + 600} T ${MAP_CANVAS_W} ${MAP_OFFSET_Y + 575} L ${MAP_CANVAS_W} ${MAP_CANVAS_H} L 0 ${MAP_CANVAS_H} Z`}
-            fill="#D8ECFA"
-          />
-
-          {/* Major Streets */}
-          <Path
-            d={`M 0 ${MAP_OFFSET_Y + 220} L ${MAP_CANVAS_W} ${MAP_OFFSET_Y + 220}`}
-            stroke="#FFFFFF"
-            strokeWidth="22"
-          />
-          <Path
-            d={`M 0 ${MAP_OFFSET_Y + 220} L ${MAP_CANVAS_W} ${MAP_OFFSET_Y + 220}`}
-            stroke="#DDE1E8"
-            strokeWidth="2"
-          />
-
-          <Path
-            d={`M ${MAP_OFFSET_X + 140} 0 L ${MAP_OFFSET_X + 140} ${MAP_CANVAS_H}`}
-            stroke="#FFFFFF"
-            strokeWidth="24"
-          />
-          <Path
-            d={`M ${MAP_OFFSET_X + 140} 0 L ${MAP_OFFSET_X + 140} ${MAP_CANVAS_H}`}
-            stroke="#DDE1E8"
-            strokeWidth="2"
-          />
-
-          <Path
-            d={`M ${MAP_OFFSET_X + 295} 0 L ${MAP_OFFSET_X + 295} ${MAP_CANVAS_H}`}
-            stroke="#FFFFFF"
-            strokeWidth="16"
-          />
-
-          <Path
-            d={`M 0 ${MAP_OFFSET_Y + 380} L ${MAP_CANVAS_W} ${MAP_OFFSET_Y + 380}`}
-            stroke="#FFFFFF"
-            strokeWidth="20"
-          />
-          <Path
-            d={`M 0 ${MAP_OFFSET_Y + 380} L ${MAP_CANVAS_W} ${MAP_OFFSET_Y + 380}`}
-            stroke="#DDE1E8"
-            strokeWidth="2"
-          />
-
-          <Path
-            d={`M 0 ${MAP_OFFSET_Y + 495} L ${MAP_CANVAS_W} ${MAP_OFFSET_Y + 495}`}
-            stroke="#FFFFFF"
-            strokeWidth="14"
-          />
-
-          {/* Diagonal Boulevard */}
-          <Path
-            d={`M ${MAP_OFFSET_X - 80} ${MAP_OFFSET_Y + 130} L ${MAP_OFFSET_X + SCREEN_WIDTH + 100} ${MAP_OFFSET_Y + 510}`}
-            stroke="#FFFFFF"
-            strokeWidth="16"
-          />
-
-          {/* Roundabout intersection */}
-          <Circle cx={MAP_OFFSET_X + 140} cy={MAP_OFFSET_Y + 380} r="18" fill="#FFFFFF" stroke="#DDE1E8" strokeWidth="2" />
-          <Circle cx={MAP_OFFSET_X + 140} cy={MAP_OFFSET_Y + 380} r="7" fill="#DCEFE3" />
-
-          {/* Street & District Labels */}
-          <SvgText
-            x={MAP_OFFSET_X + 146}
-            y={MAP_OFFSET_Y + 295}
-            fill="#8D95A5"
-            fontSize="10"
-            fontWeight="600"
-            letterSpacing="0.8"
-            transform={`rotate(90 ${MAP_OFFSET_X + 146} ${MAP_OFFSET_Y + 295})`}
-          >
-            164th Ave NE
-          </SvgText>
-
-          <SvgText
-            x={MAP_OFFSET_X + 185}
-            y={MAP_OFFSET_Y + 215}
-            fill="#8D95A5"
-            fontSize="10"
-            fontWeight="600"
-            letterSpacing="0.8"
-          >
-            Northup Way
-          </SvgText>
-
-          <SvgText
-            x={MAP_OFFSET_X + 205}
-            y={MAP_OFFSET_Y + 305}
-            fill="#6B7280"
-            fontSize="11"
-            fontWeight="700"
-            letterSpacing="1.2"
-          >
-            NORTHEAST
-          </SvgText>
-          <SvgText
-            x={MAP_OFFSET_X + 212}
-            y={MAP_OFFSET_Y + 320}
-            fill="#6B7280"
-            fontSize="11"
-            fontWeight="700"
-            letterSpacing="1.2"
-          >
-            BELLEVUE
-          </SvgText>
-
-          <SvgText
-            x={MAP_OFFSET_X + 185}
-            y={MAP_OFFSET_Y + 375}
-            fill="#8D95A5"
-            fontSize="10"
-            fontWeight="600"
-            letterSpacing="0.8"
-          >
-            NE 8th St
-          </SvgText>
-        </Svg>
-
-        {/* Interactive Event Pins */}
-        {visiblePins.map((pin) => {
-          const isSelected = selectedEvent && pin.id === selectedEvent.id;
-          const pinColor = pin.pinColor || '#5669FF';
-          return (
-            <TouchableOpacity
-              key={pin.id}
-              activeOpacity={0.85}
-              onPress={() => handleSelectPin(pin)}
-              style={[
-                styles.mapPinContainer,
-                {
-                  left: MAP_OFFSET_X + (pin.mapCoords?.x || 150) - 20,
-                  top: MAP_OFFSET_Y + (pin.mapCoords?.y || 300) - 44,
-                },
-                isSelected && styles.mapPinContainerSelected,
-              ]}
-            >
-              {isSelected && (
-                <View style={styles.pinPriceTag}>
-                  <Text style={styles.pinPriceText}>${pin.price}</Text>
-                </View>
-              )}
-              <View style={[styles.mapPinBox, { backgroundColor: pinColor }]}>
-                <Ionicons
-                  name={getPinIcon(pin.category)}
-                  size={17}
-                  color="#FFFFFF"
-                />
-              </View>
-              <View style={[styles.pinPointer, { borderTopColor: pinColor }]} />
-            </TouchableOpacity>
-          );
-        })}
-
-        {/* User Location Pulse Target Pin */}
-        <View
-          style={[
-            styles.userPulsePin,
-            { left: MAP_OFFSET_X + 122, top: MAP_OFFSET_Y + 362 },
-          ]}
-        >
-          <View style={styles.userPulseOuter}>
-            <View style={styles.userPulseInner}>
-              <Ionicons name="navigate" size={12} color="#FFFFFF" />
-            </View>
-          </View>
-        </View>
-      </Animated.View>
+      {/* Google Maps / Native Map Canvas */}
+      <GoogleMapCanvas
+        ref={mapRef}
+        pins={visiblePins}
+        selectedEvent={selectedEvent}
+        mapMode={mapMode}
+        mapType={mapType}
+        zoomLevel={zoomLevel}
+        onSelectPin={handleSelectPin}
+        onZoomChange={setZoomLevel}
+        onFallbackToNative={() => {
+          if (mapMode !== 'native') {
+            setMapMode('native');
+            showToast('Switched to offline Native Map', 'info');
+          }
+        }}
+      />
 
       {/* Floating Top Header Section (SafeArea Aware) */}
       <View
@@ -536,19 +203,72 @@ export default function MapViewScreen({ onBack, onSelectEvent }) {
             })}
           </ScrollView>
         </View>
+
+        {/* Map Layer Controls: Google Maps / Native Map & Satellite */}
+        <View style={styles.layerBar}>
+          {Platform.OS !== 'web' && (
+            <TouchableOpacity
+              style={[
+                styles.layerChip,
+                mapMode === 'google' && styles.layerChipActive,
+              ]}
+              onPress={() =>
+                setMapMode(mapMode === 'google' ? 'native' : 'google')
+              }
+            >
+              <Ionicons
+                name="logo-google"
+                size={13}
+                color={mapMode === 'google' ? '#FFFFFF' : '#5669FF'}
+              />
+              <Text
+                style={[
+                  styles.layerChipText,
+                  mapMode === 'google' && styles.layerChipTextActive,
+                ]}
+              >
+                {mapMode === 'google' ? 'Google Maps' : 'Native Map'}
+              </Text>
+            </TouchableOpacity>
+          )}
+
+          <TouchableOpacity
+            style={[
+              styles.layerChip,
+              mapType === 'satellite' && styles.layerChipActive,
+            ]}
+            onPress={() =>
+              setMapType(mapType === 'standard' ? 'satellite' : 'standard')
+            }
+          >
+            <Feather
+              name="layers"
+              size={13}
+              color={mapType === 'satellite' ? '#FFFFFF' : '#5669FF'}
+            />
+            <Text
+              style={[
+                styles.layerChipText,
+                mapType === 'satellite' && styles.layerChipTextActive,
+              ]}
+            >
+              {mapType === 'satellite' ? 'Satellite' : 'Streets'}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Right Map Controls: Zoom +/- & Compass Recenter */}
       <View
         style={[
           styles.mapControlsCol,
-          { bottom: Math.max(insets.bottom + 132, 152) },
+          { bottom: Math.max(insets.bottom + 150, 170) },
         ]}
       >
         <View style={styles.zoomGroup}>
           <TouchableOpacity
             style={styles.zoomBtn}
-            onPress={() => handleZoom(0.25)}
+            onPress={() => handleZoom(1)}
             activeOpacity={0.8}
           >
             <Feather name="plus" size={18} color="#120D26" />
@@ -556,15 +276,15 @@ export default function MapViewScreen({ onBack, onSelectEvent }) {
           <View style={styles.zoomDivider} />
           <TouchableOpacity
             style={styles.zoomBadgeBtn}
-            onPress={() => animateZoomTo(1)}
+            onPress={handleRecenter}
             activeOpacity={0.8}
           >
-            <Text style={styles.zoomBadgeText}>{Math.round(zoomLevel * 100)}%</Text>
+            <Text style={styles.zoomBadgeText}>{zoomLevel}x</Text>
           </TouchableOpacity>
           <View style={styles.zoomDivider} />
           <TouchableOpacity
             style={styles.zoomBtn}
-            onPress={() => handleZoom(-0.25)}
+            onPress={() => handleZoom(-1)}
             activeOpacity={0.8}
           >
             <Feather name="minus" size={18} color="#120D26" />
@@ -580,7 +300,7 @@ export default function MapViewScreen({ onBack, onSelectEvent }) {
         </TouchableOpacity>
       </View>
 
-      {/* Bottom Floating Event Card or Empty Search State */}
+      {/* Bottom Floating Event Card + Quick Pin Switcher */}
       <View
         style={[
           styles.bottomCardWrapper,
@@ -588,55 +308,100 @@ export default function MapViewScreen({ onBack, onSelectEvent }) {
         ]}
       >
         {selectedEvent ? (
-          <TouchableOpacity
-            style={styles.floatingCard}
-            activeOpacity={0.9}
-            onPress={() => {
-              setSelectedEventId(selectedEvent.id);
-              if (onSelectEvent) onSelectEvent(selectedEvent);
-            }}
-          >
-            <View style={styles.cardThumb}>
-              <EventThumbnail type={selectedEvent.thumbType} size={74} />
-            </View>
+          <View>
+            {/* Quick pin selector pills */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.quickPinsRow}
+            >
+              {visiblePins.map((pin) => {
+                const active = pin.id === selectedEvent.id;
+                return (
+                  <TouchableOpacity
+                    key={pin.id}
+                    style={[
+                      styles.quickPinPill,
+                      active && styles.quickPinPillActive,
+                    ]}
+                    onPress={() => handleSelectPin(pin)}
+                  >
+                    <Text
+                      style={[
+                        styles.quickPinText,
+                        active && styles.quickPinTextActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {pin.title}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
 
-            <View style={styles.cardBody}>
-              <View style={styles.cardHeaderRow}>
-                <Text style={styles.cardDateText}>
-                  {selectedEvent.shortDate}
-                </Text>
-                <TouchableOpacity
-                  onPress={() => toggleBookmark(selectedEvent.id)}
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                >
-                  <Ionicons
-                    name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
-                    size={18}
-                    color="#EB5757"
+            <TouchableOpacity
+              style={styles.floatingCard}
+              activeOpacity={0.9}
+              onPress={() => {
+                setSelectedEventId(selectedEvent.id);
+                if (onSelectEvent) onSelectEvent(selectedEvent);
+              }}
+            >
+              <View style={styles.cardThumb}>
+                {selectedEvent.imageUrl && !selectedEvent.useLocalHero ? (
+                  <Image
+                    source={{ uri: selectedEvent.imageUrl }}
+                    style={{ width: 74, height: 74 }}
+                    resizeMode="cover"
                   />
-                </TouchableOpacity>
+                ) : (
+                  <EventThumbnail type={selectedEvent.thumbType} size={74} />
+                )}
               </View>
 
-              <Text style={styles.cardTitleText} numberOfLines={2}>
-                {selectedEvent.title}
-              </Text>
+              <View style={styles.cardBody}>
+                <View style={styles.cardHeaderRow}>
+                  <Text style={styles.cardDateText}>
+                    {selectedEvent.shortDate}
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => toggleBookmark(selectedEvent.id)}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  >
+                    <Ionicons
+                      name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
+                      size={18}
+                      color="#EB5757"
+                    />
+                  </TouchableOpacity>
+                </View>
 
-              <View style={styles.cardLocRow}>
-                <Feather
-                  name="map-pin"
-                  size={13}
-                  color="#747688"
-                  style={{ marginRight: 4 }}
-                />
-                <Text style={styles.cardLocText} numberOfLines={1}>
-                  {selectedEvent.location}
+                <Text style={styles.cardTitleText} numberOfLines={1}>
+                  {selectedEvent.title}
                 </Text>
-                <View style={styles.priceBadge}>
-                  <Text style={styles.priceBadgeText}>${selectedEvent.price}</Text>
+
+                <View style={styles.cardLocRow}>
+                  <Feather
+                    name="map-pin"
+                    size={12}
+                    color="#747688"
+                    style={{ marginRight: 4 }}
+                  />
+                  <Text style={styles.cardLocText} numberOfLines={1}>
+                    {selectedEvent.location}
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.directionsBtn}
+                    onPress={handleOpenInGoogleMaps}
+                  >
+                    <Ionicons name="navigate" size={11} color="#FFFFFF" />
+                    <Text style={styles.directionsText}>Chỉ đường</Text>
+                  </TouchableOpacity>
                 </View>
               </View>
-            </View>
-          </TouchableOpacity>
+            </TouchableOpacity>
+          </View>
         ) : (
           <View style={styles.emptyCard}>
             <Text style={styles.emptyCardTitle}>No events match your filter</Text>
@@ -662,9 +427,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F3F6',
     overflow: 'hidden',
   },
-  mapCanvas: {
-    position: 'absolute',
-  },
   topSafeArea: {
     position: 'absolute',
     left: 0,
@@ -676,7 +438,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     gap: 10,
-    marginBottom: 12,
+    marginBottom: 10,
   },
   headerBackBtn: {
     width: 44,
@@ -753,76 +515,36 @@ const styles = StyleSheet.create({
   categoryChipTextActive: {
     color: '#FFFFFF',
   },
-  mapPinContainer: {
-    position: 'absolute',
+  layerBar: {
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    marginTop: 8,
+    gap: 8,
+  },
+  layerChip: {
+    flexDirection: 'row',
     alignItems: 'center',
-    zIndex: 5,
-  },
-  mapPinContainerSelected: {
-    transform: [{ scale: 1.15 }],
-    zIndex: 8,
-  },
-  pinPriceTag: {
-    backgroundColor: '#120D26',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 8,
-    marginBottom: 4,
-  },
-  pinPriceText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  mapPinBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 16,
+    gap: 5,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 6,
-  },
-  pinPointer: {
-    width: 0,
-    height: 0,
-    backgroundColor: 'transparent',
-    borderStyle: 'solid',
-    borderLeftWidth: 5,
-    borderRightWidth: 5,
-    borderTopWidth: 6,
-    borderLeftColor: 'transparent',
-    borderRightColor: 'transparent',
-  },
-  userPulsePin: {
-    position: 'absolute',
-    zIndex: 4,
-  },
-  userPulseOuter: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(86, 105, 255, 0.25)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  userPulseInner: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: '#5669FF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#5669FF',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.4,
+    shadowOpacity: 0.1,
     shadowRadius: 4,
-    elevation: 4,
+    elevation: 2,
+  },
+  layerChipActive: {
+    backgroundColor: '#5669FF',
+  },
+  layerChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#3C3E56',
+  },
+  layerChipTextActive: {
+    color: '#FFFFFF',
   },
   mapControlsCol: {
     position: 'absolute',
@@ -885,6 +607,33 @@ const styles = StyleSheet.create({
     right: 16,
     zIndex: 10,
   },
+  quickPinsRow: {
+    gap: 8,
+    paddingBottom: 8,
+  },
+  quickPinPill: {
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+    maxWidth: 160,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  quickPinPillActive: {
+    backgroundColor: '#120D26',
+  },
+  quickPinText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#3C3E56',
+  },
+  quickPinTextActive: {
+    color: '#FFFFFF',
+  },
   floatingCard: {
     flexDirection: 'row',
     backgroundColor: '#FFFFFF',
@@ -932,17 +681,20 @@ const styles = StyleSheet.create({
     color: '#747688',
     flex: 1,
   },
-  priceBadge: {
-    backgroundColor: '#EEF0FF',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
+  directionsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#5669FF',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 10,
+    gap: 4,
     marginLeft: 6,
   },
-  priceBadgeText: {
+  directionsText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#5669FF',
+    color: '#FFFFFF',
   },
   emptyCard: {
     backgroundColor: '#FFFFFF',

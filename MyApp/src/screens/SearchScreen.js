@@ -10,6 +10,7 @@ import {
   StatusBar,
   Platform,
   Modal,
+  Image,
 } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { EventThumbnail } from '../components/EventThumbnails';
@@ -180,9 +181,17 @@ export default function SearchScreen({ onBack, onSelectEvent }) {
                   if (onSelectEvent) onSelectEvent(item);
                 }}
               >
-                {/* Left Vector Art Thumbnail */}
+                {/* Left Thumbnail */}
                 <View style={styles.thumbWrap}>
-                  <EventThumbnail type={item.thumbType} size={76} />
+                  {item.customImage && item.imageUrl ? (
+                    <Image
+                      source={{ uri: item.imageUrl }}
+                      style={{ width: 76, height: 76 }}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <EventThumbnail type={item.thumbType} size={76} />
+                  )}
                 </View>
 
                 {/* Right Info */}

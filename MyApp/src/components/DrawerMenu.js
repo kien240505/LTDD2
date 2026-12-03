@@ -27,8 +27,11 @@ export default function DrawerMenu({
   onSignOut,
   onUpgradePro,
 }) {
-  const { user, bookmarkedIds, messages } = useApp();
-  const messageCount = messages.length;
+  const { user, bookmarkedIds, conversations } = useApp();
+  const messageCount = conversations.length;
+  const avatarSource = user.avatarUri
+    ? { uri: user.avatarUri }
+    : require('../../assets/user_avatar.png');
 
   return (
     <SafeAreaView style={styles.container}>
@@ -36,7 +39,7 @@ export default function DrawerMenu({
         {/* User Profile Header */}
         <View style={styles.profileSection}>
           <Image
-            source={require('../../assets/user_avatar.png')}
+            source={avatarSource}
             style={styles.avatar}
           />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

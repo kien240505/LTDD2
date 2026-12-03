@@ -88,6 +88,66 @@ export const INITIAL_ORGANIZERS = [
   },
 ];
 
+export const EVENT_COVER_PRESETS = [
+  'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?w=800',
+  'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=800',
+  'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800',
+  'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800',
+  'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?w=800',
+];
+
+export const AVATAR_PRESETS = [
+  'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=300',
+  'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=300',
+  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300',
+  'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=300',
+];
+
+export const INITIAL_CONTACTS = [
+  {
+    id: 'org-david',
+    name: 'David Silbia',
+    role: 'Event Organizer',
+    online: true,
+    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
+  },
+  {
+    id: 'org-ashfak',
+    name: 'Ashfak Sayem',
+    role: 'Festival Director',
+    online: true,
+    avatar: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=150',
+  },
+  {
+    id: 'u-alex',
+    name: 'Alex Lee',
+    role: '2k Followers',
+    online: true,
+    avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150',
+  },
+  {
+    id: 'u-joan',
+    name: 'Joan Baker',
+    role: 'Music Lover',
+    online: false,
+    avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150',
+  },
+  {
+    id: 'u-clara',
+    name: 'Clara Tolson',
+    role: 'Art Curator',
+    online: true,
+    avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150',
+  },
+  {
+    id: 'u-cristofer',
+    name: 'Cristofer Nolan',
+    role: 'Photographer',
+    online: false,
+    avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150',
+  },
+];
+
 export const INITIAL_EVENTS = [
   {
     id: '1',
@@ -112,6 +172,7 @@ export const INITIAL_EVENTS = [
     description:
       'Enjoy your favorite dishes with lovely friends and family and have a great time watching international live bands perform on the main stage. Food from local food trucks and craft drinks will be available for purchase throughout the evening.',
     mapCoords: { x: 95, y: 265 },
+    coords: { latitude: 47.6245, longitude: -122.1485 },
     pinColor: '#5669FF',
   },
   {
@@ -137,6 +198,7 @@ export const INITIAL_EVENTS = [
     description:
       'Celebrate Mother’s Day with an intimate fragrance and botanical art exhibition featuring live acoustic music, custom gift engraving, and gourmet refreshments.',
     mapCoords: { x: 245, y: 245 },
+    coords: { latitude: 47.6282, longitude: -122.1268 },
     pinColor: '#46CDFB',
   },
   {
@@ -162,6 +224,7 @@ export const INITIAL_EVENTS = [
     description:
       'Sit back and unwind with an afternoon of contemporary smooth jazz performed by acclaimed West Coast saxophonists and guitarists, streamed live and open for limited studio seating.',
     mapCoords: { x: 155, y: 340 },
+    coords: { latitude: 47.6194, longitude: -122.1382 },
     pinColor: '#5669FF',
   },
   {
@@ -187,6 +250,7 @@ export const INITIAL_EVENTS = [
     description:
       'Connect with founders, product leaders, and engineers for keynote talks, interactive mentorship roundtables, and evening networking.',
     mapCoords: { x: 265, y: 375 },
+    coords: { latitude: 47.6168, longitude: -122.1215 },
     pinColor: '#3B82F6',
   },
   {
@@ -212,6 +276,7 @@ export const INITIAL_EVENTS = [
     description:
       'A fun-filled supervised activity night for kids featuring creative crafts, storytelling, and healthy snacks while parents enjoy an evening out.',
     mapCoords: { x: 75, y: 405 },
+    coords: { latitude: 47.6132, longitude: -122.1528 },
     pinColor: '#F59762',
   },
   {
@@ -237,6 +302,7 @@ export const INITIAL_EVENTS = [
     description:
       'Join runners and fitness enthusiasts for a 5K/10K community run followed by wellness workshops, sports gear demos, and nutrition booths.',
     mapCoords: { x: 185, y: 445 },
+    coords: { latitude: 47.6095, longitude: -122.1355 },
     pinColor: '#F0635A',
   },
   {
@@ -262,6 +328,7 @@ export const INITIAL_EVENTS = [
     description:
       'Taste signature street food from over 35 artisan vendors, live cooking demos, and acoustic indie sets under the city lights.',
     mapCoords: { x: 275, y: 475 },
+    coords: { latitude: 47.6068, longitude: -122.1195 },
     pinColor: '#29D697',
   },
   {
@@ -287,6 +354,7 @@ export const INITIAL_EVENTS = [
     description:
       'A memorable winter-to-spring orchestral gala featuring classical masterworks and contemporary film scores.',
     mapCoords: { x: 110, y: 310 },
+    coords: { latitude: 47.6215, longitude: -122.1445 },
     pinColor: '#5669FF',
   },
 ];
@@ -360,29 +428,72 @@ export const INITIAL_NOTIFICATIONS = [
   },
 ];
 
+export const INITIAL_CONVERSATIONS = [
+  {
+    id: 'org-david',
+    title: 'David Silbia',
+    subtitle: 'Event Organizer',
+    memberIds: ['org-david'],
+    isGroup: false,
+    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
+  },
+  {
+    id: 'u-alex',
+    title: 'Alex Lee',
+    subtitle: 'Friend • Going to Jazz Night',
+    memberIds: ['u-alex'],
+    isGroup: false,
+    avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150',
+  },
+  {
+    id: 'grp-weekend',
+    title: 'Weekend Concert Crew (3)',
+    subtitle: 'David, Alex, Joan',
+    memberIds: ['org-david', 'u-alex', 'u-joan'],
+    isGroup: true,
+    avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150',
+  },
+];
+
 export const INITIAL_MESSAGES = [
   {
     id: 'm1',
-    organizerId: 'org-david',
+    threadId: 'org-david',
     senderName: 'David Silbia',
-    text: 'Hi Ashfak! Welcome to our upcoming Smooth Jazz evening. Let me know if you need VIP passes.',
+    text: 'Hi! Welcome to our upcoming Smooth Jazz evening. Let me know if you need VIP passes.',
     time: '10:15 AM',
     isMe: false,
   },
   {
     id: 'm2',
-    organizerId: 'org-david',
-    senderName: 'Ashfak Sayem',
+    threadId: 'org-david',
+    senderName: 'Nguyễn Văn Kiên',
     text: 'Thanks David! Are doors opening 30 minutes before the show?',
     time: '10:18 AM',
     isMe: true,
   },
   {
     id: 'm3',
-    organizerId: 'org-david',
+    threadId: 'org-david',
     senderName: 'David Silbia',
     text: 'Yes, doors open at 1:30 PM with complimentary welcome drinks!',
     time: '10:20 AM',
+    isMe: false,
+  },
+  {
+    id: 'm4',
+    threadId: 'u-alex',
+    senderName: 'Alex Lee',
+    text: 'Hey! Are you going to the Street Food Festival this weekend?',
+    time: '11:05 AM',
+    isMe: false,
+  },
+  {
+    id: 'm5',
+    threadId: 'grp-weekend',
+    senderName: 'Joan Baker',
+    text: 'Let’s meet at the main gate at 5:15 PM!',
+    time: '12:30 PM',
     isMe: false,
   },
 ];
