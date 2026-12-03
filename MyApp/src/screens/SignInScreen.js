@@ -21,8 +21,8 @@ export default function SignInScreen({
   onSignInSuccess,
   onNavigateToForgotPassword,
 }) {
-  const { signInUser, showToast } = useApp();
-  const [email, setEmail] = useState('ashfak.sayem@eventhub.io');
+  const { accounts, authenticateUser, signInUser, showToast } = useApp();
+  const [email, setEmail] = useState('nvk24052005@gmail.com');
   const [password, setPassword] = useState('123456');
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
@@ -37,12 +37,12 @@ export default function SignInScreen({
       setError('Password must be at least 6 characters.');
       return;
     }
+    const res = authenticateUser({ email: trimmedEmail, password });
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
     setError('');
-    const derivedName = trimmedEmail
-      .split('@')[0]
-      .replace(/[._-]/g, ' ')
-      .replace(/\b\w/g, (c) => c.toUpperCase());
-    signInUser({ email: trimmedEmail, name: derivedName });
     if (onSignInSuccess) {
       onSignInSuccess();
     }
@@ -51,7 +51,7 @@ export default function SignInScreen({
   const handleSocialSignIn = (provider) => {
     signInUser({
       email: `user@${provider}.com`,
-      name: 'Ashfak Sayem',
+      name: 'Nguyễn Văn Kiên',
     });
     showToast(`Signed in with ${provider === 'google' ? 'Google' : 'Facebook'}`, 'success');
     if (onSignInSuccess) {
@@ -101,6 +101,31 @@ export default function SignInScreen({
           />
 
           {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+          {/* Quick Account Switcher Pills */}
+          <View style={styles.quickAccountsWrap}>
+            <Text style={styles.quickAccountsLabel}>Saved accounts:</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {accounts.map((acc) => {
+                const selected = email.trim().toLowerCase() === acc.email.toLowerCase();
+                return (
+                  <TouchableOpacity
+                    key={acc.id}
+                    style={[styles.accPill, selected && styles.accPillActive]}
+                    onPress={() => {
+                      setEmail(acc.email);
+                      setPassword(acc.password);
+                      if (error) setError('');
+                    }}
+                  >
+                    <Text style={[styles.accPillText, selected && styles.accPillTextActive]}>
+                      {acc.email}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
 
           {/* Remember Me & Forgot Password */}
           <View style={styles.optionsRow}>
@@ -254,5 +279,35 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     marginTop: 4,
     marginBottom: 4,
+  },
+  quickAccountsWrap: {
+    marginTop: 6,
+    marginBottom: 4,
+  },
+  quickAccountsLabel: {
+    fontSize: 12,
+    color: '#747688',
+    fontWeight: '600',
+    marginBottom: 6,
+  },
+  accPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: '#F3F4F8',
+    borderWidth: 1,
+    borderColor: '#E6E9F0',
+  },
+  accPillActive: {
+    backgroundColor: '#EEF0FF',
+    borderColor: '#5669FF',
+  },
+  accPillText: {
+    fontSize: 12,
+    color: '#4A4D65',
+    fontWeight: '600',
+  },
+  accPillTextActive: {
+    color: '#5669FF',
   },
 });

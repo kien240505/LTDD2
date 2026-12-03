@@ -14,7 +14,7 @@ import PrimaryButton from '../components/PrimaryButton';
 import { useApp } from '../context/AppContext';
 
 export default function VerificationScreen({ onBack, onVerifySuccess, phoneNumber }) {
-  const { verificationTarget, showToast } = useApp();
+  const { verificationTarget, completeVerification, showToast } = useApp();
   const [code, setCode] = useState('');
   const [timer, setTimer] = useState(20);
   const [error, setError] = useState('');
@@ -119,7 +119,7 @@ export default function VerificationScreen({ onBack, onVerifySuccess, phoneNumbe
                 return;
               }
               setError('');
-              showToast('Verification successful!', 'success');
+              completeVerification();
               if (onVerifySuccess) {
                 onVerifySuccess();
               }

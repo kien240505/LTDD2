@@ -111,7 +111,7 @@ export const INITIAL_EVENTS = [
     isNearby: false,
     description:
       'Enjoy your favorite dishes with lovely friends and family and have a great time watching international live bands perform on the main stage. Food from local food trucks and craft drinks will be available for purchase throughout the evening.',
-    mapCoords: { x: 85, y: 245 },
+    mapCoords: { x: 95, y: 265 },
     pinColor: '#5669FF',
   },
   {
@@ -136,8 +136,8 @@ export const INITIAL_EVENTS = [
     isNearby: true,
     description:
       'Celebrate Mother’s Day with an intimate fragrance and botanical art exhibition featuring live acoustic music, custom gift engraving, and gourmet refreshments.',
-    mapCoords: { x: 230, y: 220 },
-    pinColor: '#29D697',
+    mapCoords: { x: 245, y: 245 },
+    pinColor: '#46CDFB',
   },
   {
     id: '3',
@@ -161,7 +161,7 @@ export const INITIAL_EVENTS = [
     isNearby: true,
     description:
       'Sit back and unwind with an afternoon of contemporary smooth jazz performed by acclaimed West Coast saxophonists and guitarists, streamed live and open for limited studio seating.',
-    mapCoords: { x: 130, y: 180 },
+    mapCoords: { x: 155, y: 340 },
     pinColor: '#5669FF',
   },
   {
@@ -186,8 +186,8 @@ export const INITIAL_EVENTS = [
     isNearby: false,
     description:
       'Connect with founders, product leaders, and engineers for keynote talks, interactive mentorship roundtables, and evening networking.',
-    mapCoords: { x: 255, y: 310 },
-    pinColor: '#46CDFB',
+    mapCoords: { x: 265, y: 375 },
+    pinColor: '#3B82F6',
   },
   {
     id: '5',
@@ -211,7 +211,7 @@ export const INITIAL_EVENTS = [
     isNearby: true,
     description:
       'A fun-filled supervised activity night for kids featuring creative crafts, storytelling, and healthy snacks while parents enjoy an evening out.',
-    mapCoords: { x: 180, y: 280 },
+    mapCoords: { x: 75, y: 405 },
     pinColor: '#F59762',
   },
   {
@@ -236,7 +236,7 @@ export const INITIAL_EVENTS = [
     isNearby: true,
     description:
       'Join runners and fitness enthusiasts for a 5K/10K community run followed by wellness workshops, sports gear demos, and nutrition booths.',
-    mapCoords: { x: 180, y: 280 },
+    mapCoords: { x: 185, y: 445 },
     pinColor: '#F0635A',
   },
   {
@@ -261,7 +261,7 @@ export const INITIAL_EVENTS = [
     isNearby: true,
     description:
       'Taste signature street food from over 35 artisan vendors, live cooking demos, and acoustic indie sets under the city lights.',
-    mapCoords: { x: 265, y: 250 },
+    mapCoords: { x: 275, y: 475 },
     pinColor: '#29D697',
   },
   {

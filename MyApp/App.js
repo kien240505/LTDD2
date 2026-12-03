@@ -22,7 +22,6 @@ import OrganizerProfileScreen from './src/screens/OrganizerProfileScreen';
 import NotificationScreen from './src/screens/NotificationScreen';
 import InviteFriendScreen from './src/screens/InviteFriendScreen';
 import ShareScreen from './src/screens/ShareScreen';
-import DemoSwitcher from './src/components/DemoSwitcher';
 
 function AppShell() {
   const { signOutUser } = useApp();
@@ -275,10 +274,6 @@ function AppShell() {
       <View style={styles.container}>
         <StatusBar style={isLightStatusBar ? 'light' : 'dark'} />
         {renderScreen()}
-        <DemoSwitcher
-          currentScreen={currentScreen}
-          onSelectScreen={(screenId) => navigateTo(screenId)}
-        />
         <ToastBanner />
       </View>
     </SafeAreaProvider>

@@ -9,28 +9,48 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
 import CustomInput from '../components/CustomInput';
 import PrimaryButton from '../components/PrimaryButton';
 import SocialButton from '../components/SocialButton';
 import { useApp } from '../context/AppContext';
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export default function SignUpScreen({ onNavigateToSignIn, onSignUpSuccess }) {
-  const { updateUserProfile, setVerificationTarget, signInUser, showToast } = useApp();
+  const { registerAccount, signInUser, showToast } = useApp();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(true);
   const [error, setError] = useState('');
+
+  const getPasswordStrength = (pw) => {
+    if (!pw) return null;
+    if (pw.length < 6) return { label: 'Too short (min 6 chars)', color: '#EF4444', width: '30%' };
+    const hasNum = /\d/.test(pw);
+    const hasLetter = /[a-zA-Z]/.test(pw);
+    const hasSpecial = /[^a-zA-Z0-9]/.test(pw);
+    if (pw.length >= 8 && hasNum && hasLetter && hasSpecial) {
+      return { label: 'Strong password', color: '#16A34A', width: '100%' };
+    }
+    if (pw.length >= 6 && (hasNum || hasLetter)) {
+      return { label: 'Medium password', color: '#F59E0B', width: '65%' };
+    }
+    return { label: 'Weak password', color: '#EF4444', width: '35%' };
+  };
+
+  const strength = getPasswordStrength(password);
 
   const handleSignUp = () => {
     const trimmedName = fullName.trim();
     const trimmedEmail = email.trim();
     if (trimmedName.length < 2) {
-      setError('Please enter your full name.');
+      setError('Please enter your full name (at least 2 characters).');
       return;
     }
-    if (!trimmedEmail || !trimmedEmail.includes('@')) {
+    if (!EMAIL_REGEX.test(trimmedEmail)) {
       setError('Please enter a valid email address.');
       return;
     }
@@ -42,17 +62,28 @@ export default function SignUpScreen({ onNavigateToSignIn, onSignUpSuccess }) {
       setError('Passwords do not match.');
       return;
     }
+    if (!acceptedTerms) {
+      setError('Please accept the Terms & Privacy Policy to continue.');
+      return;
+    }
+
+    const res = registerAccount({
+      fullName: trimmedName,
+      email: trimmedEmail,
+      password,
+    });
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
     setError('');
-    updateUserProfile({ name: trimmedName, email: trimmedEmail });
-    setVerificationTarget(trimmedEmail);
-    showToast('Account created! Please enter the verification code.', 'success');
     if (onSignUpSuccess) {
       onSignUpSuccess();
     }
   };
 
   const handleSocialSignUp = (provider) => {
-    signInUser({ email: `user@${provider}.com`, name: 'Ashfak Sayem' });
+    signInUser({ email: `user@${provider}.com`, name: 'Nguyễn Văn Kiên' });
     showToast(`Signed up with ${provider === 'google' ? 'Google' : 'Facebook'}`, 'success');
     if (onSignUpSuccess) {
       onSignUpSuccess();
@@ -115,6 +146,22 @@ export default function SignUpScreen({ onNavigateToSignIn, onSignUpSuccess }) {
             secureTextEntry
           />
 
+          {strength && (
+            <View style={styles.strengthWrap}>
+              <View style={styles.strengthTrack}>
+                <View
+                  style={[
+                    styles.strengthBar,
+                    { width: strength.width, backgroundColor: strength.color },
+                  ]}
+                />
+              </View>
+              <Text style={[styles.strengthText, { color: strength.color }]}>
+                {strength.label}
+              </Text>
+            </View>
+          )}
+
           <CustomInput
             icon="lock"
             placeholder="Confirm password"
@@ -125,6 +172,30 @@ export default function SignUpScreen({ onNavigateToSignIn, onSignUpSuccess }) {
             }}
             secureTextEntry
           />
+
+          <TouchableOpacity
+            style={styles.termsRow}
+            activeOpacity={0.8}
+            onPress={() => {
+              setAcceptedTerms(!acceptedTerms);
+              if (error) setError('');
+            }}
+          >
+            <View
+              style={[
+                styles.checkbox,
+                acceptedTerms && styles.checkboxChecked,
+              ]}
+            >
+              {acceptedTerms && (
+                <Ionicons name="checkmark" size={13} color="#FFFFFF" />
+              )}
+            </View>
+            <Text style={styles.termsText}>
+              I agree to the{' '}
+              <Text style={styles.termsLink}>Terms & Privacy Policy</Text>
+            </Text>
+          </TouchableOpacity>
 
           {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
@@ -236,5 +307,52 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     marginTop: 4,
     marginBottom: 4,
+  },
+  strengthWrap: {
+    marginTop: 2,
+    marginBottom: 6,
+  },
+  strengthTrack: {
+    height: 4,
+    backgroundColor: '#EEF0F4',
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  strengthBar: {
+    height: '100%',
+    borderRadius: 2,
+  },
+  strengthText: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 4,
+  },
+  termsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 8,
+    marginBottom: 6,
+  },
+  checkbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
+  },
+  checkboxChecked: {
+    backgroundColor: '#5669FF',
+    borderColor: '#5669FF',
+  },
+  termsText: {
+    fontSize: 13,
+    color: '#747688',
+  },
+  termsLink: {
+    color: '#5669FF',
+    fontWeight: '600',
   },
 });

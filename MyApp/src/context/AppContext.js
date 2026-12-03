@@ -17,9 +17,26 @@ export const DEFAULT_FILTERS = {
 };
 
 export function AppProvider({ children }) {
+  const [accounts, setAccounts] = useState([
+    {
+      id: 'acc-1',
+      name: 'Nguyễn Văn Kiên',
+      email: 'nvk24052005@gmail.com',
+      password: '123456',
+      verified: true,
+    },
+    {
+      id: 'acc-2',
+      name: 'Ashfak Sayem',
+      email: 'ashfak.sayem@eventhub.io',
+      password: '123456',
+      verified: true,
+    },
+  ]);
+
   const [user, setUser] = useState({
-    name: 'Ashfak Sayem',
-    email: 'ashfak.sayem@eventhub.io',
+    name: 'Nguyễn Văn Kiên',
+    email: 'nvk24052005@gmail.com',
     about:
       'Enjoy your favorite dishes with lovely friends and family and have a great time. Always excited to discover live concerts, art showcases, and community festivals.',
     following: 350,
@@ -29,6 +46,8 @@ export function AppProvider({ children }) {
     isPro: false,
     notificationsEnabled: true,
   });
+
+  const [pendingEmail, setPendingEmail] = useState(null);
 
   const [events, setEvents] = useState(INITIAL_EVENTS);
   const [organizers, setOrganizers] = useState(INITIAL_ORGANIZERS);
@@ -220,6 +239,84 @@ export function AppProvider({ children }) {
     [showToast]
   );
 
+  const registerAccount = useCallback(
+    ({ fullName, email, password }) => {
+      const normalizedEmail = email.trim().toLowerCase();
+      const exists = accounts.some(
+        (acc) => acc.email.toLowerCase() === normalizedEmail
+      );
+      if (exists) {
+        return {
+          ok: false,
+          error: 'This email is already registered. Please sign in instead.',
+        };
+      }
+      const newAcc = {
+        id: `acc-${Date.now()}`,
+        name: fullName.trim(),
+        email: normalizedEmail,
+        password,
+        verified: false,
+      };
+      setAccounts((prev) => [newAcc, ...prev]);
+      setPendingEmail(normalizedEmail);
+      setVerificationTarget(normalizedEmail);
+      setUser((prev) => ({
+        ...prev,
+        name: newAcc.name,
+        email: newAcc.email,
+      }));
+      showToast('Account created! Enter code to verify.', 'success');
+      return { ok: true, account: newAcc };
+    },
+    [accounts, showToast]
+  );
+
+  const completeVerification = useCallback(() => {
+    if (pendingEmail) {
+      setAccounts((prev) =>
+        prev.map((acc) =>
+          acc.email.toLowerCase() === pendingEmail.toLowerCase()
+            ? { ...acc, verified: true }
+            : acc
+        )
+      );
+      setPendingEmail(null);
+    }
+    setUser((prev) => ({ ...prev, isSignedIn: true }));
+    showToast('Account verified & signed in!', 'success');
+  }, [pendingEmail, showToast]);
+
+  const authenticateUser = useCallback(
+    ({ email, password }) => {
+      const normalizedEmail = email.trim().toLowerCase();
+      const found = accounts.find(
+        (acc) => acc.email.toLowerCase() === normalizedEmail
+      );
+      if (!found) {
+        return {
+          ok: false,
+          error: 'Account not found. Please sign up first.',
+        };
+      }
+      if (found.password !== password) {
+        return {
+          ok: false,
+          error: 'Incorrect password. Please try again.',
+        };
+      }
+      setUser((prev) => ({
+        ...prev,
+        name: found.name,
+        email: found.email,
+        isSignedIn: true,
+      }));
+      showToast(`Welcome back, ${found.name}!`, 'success');
+      return { ok: true, account: found };
+    },
+    [accounts, showToast]
+  );
+
   const signInUser = useCallback(
     ({ email, name }) => {
       setUser((prev) => ({
@@ -239,9 +336,13 @@ export function AppProvider({ children }) {
   }, [showToast]);
 
   const value = {
+    accounts,
     user,
     setUser,
     updateUserProfile,
+    registerAccount,
+    completeVerification,
+    authenticateUser,
     signInUser,
     signOutUser,
     events,
